@@ -53,15 +53,15 @@ is a multi-line
 heredoc string
 EOS");
 
-    // Concatenation
+    // Concatenation, compile time
     static const tr_and_tr = tr!"One " ~ tr!"sentence.";
     assert (tr_and_tr.toString ==     tr!"One sentence.".toString);
     static const tr_and_string = tr!"One " ~ "sentence.";
-    assert (tr_and_string.toString == tr!"One sentence.".toString);
+    assert (tr_and_string.toString == text(tr!"One ", "sentence."));
     static const tr_and_char = tr!"One sentence" ~ '.';
-    assert (tr_and_char.toString ==   tr!"One sentence.".toString);
+    assert (tr_and_char.toString ==   text(tr!"One sentence", "."));
     static const string_and_tr = "One " ~ tr!"sentence.";
-    assert (string_and_tr.toString == tr!"One sentence.".toString);
+    assert (string_and_tr.toString == text("One ", tr!"sentence."));
     static const tr_sequence = tr!"One" ~ " " ~ tr!"sentence" ~ '.';
     assert (tr_sequence.toString ==   tr!"One sentence.".toString);
     static const sentence = "sentence";
@@ -70,11 +70,38 @@ EOS");
     static const longer = tr!"One " ~ even ~ tr!" longer " ~ sentence ~ ".";
     static const global_const = one ~ tr!"sentence.";
 
+    // Concatenation, run time
+    bool ensure_rt = (){
+        const tr_and_tr = tr!"One " ~ tr!"sentence.";
+        assert (tr_and_tr.toString ==     tr!"One sentence.".toString);
+        const tr_and_string = tr!"One " ~ "sentence.";
+        assert (tr_and_string.toString == text(tr!"One ", "sentence."));
+        char[] sentence =  "sentence.".dup;
+        const tr_and_mutable = tr!"One " ~ sentence;
+        assert (tr_and_mutable.toString == text(tr!"One ", "sentence."));
+        const tr_and_char = tr!"One sentence" ~ '.';
+        assert (tr_and_char.toString ==   text(tr!"One sentence", "."));
+        const string_and_tr = "One " ~ tr!"sentence.";
+        assert (string_and_tr.toString == text("One ", tr!"sentence."));
+        char[] one = "One ".dup;
+        const mutable_and_tr = one ~ tr!"sentence.";
+        assert (mutable_and_tr.toString == text("One ", tr!"sentence."));
+        const tr_sequence = tr!"One" ~ " " ~ tr!"sentence" ~ '.';
+        assert (tr_sequence.toString ==   tr!"One sentence.".toString);
+        return !__ctfe;
+    }();
+    assert(ensure_rt);
+
     immutable onez = tr!"One" ~ '\0';
 
     string file = args[0]; // A runtime variable.
     auto running = tr!"Currently executing " ~ file ~ tr!". Does it work?";
     writeln(running);
+
+    // An ordinary empty runtime string must stay empty, not turn into the .mo header.
+    string empty;
+    assert ((tr!"One sentence." ~ empty).toString == tr!"One sentence.".toString);
+    assert ((empty ~ tr!"One sentence.").toString == tr!"One sentence.".toString);
 
     // Pass a note to the translator.
     auto name0 = tr!("Walter Bright", Comment("Proper name. Phonetically: ˈwɔltər braɪt"));

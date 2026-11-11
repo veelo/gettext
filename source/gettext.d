@@ -569,6 +569,7 @@ a separate function for every string. https://forum.dlang.org/post/t8pqvg$20r0$1
 @safe struct TranslatableString
 {
     private immutable(string)[] seq;
+    private enum reserved_context = "__DO_NOT_TRANSLATE__";
     this (string str)
     {
         seq = [str];
@@ -634,11 +635,10 @@ a separate function for every string. https://forum.dlang.org/post/t8pqvg$20r0$1
             return TranslatableString(seq ~ rhs.seq);
         else static if (is (Unconst!RHS == TranslatableString))
             return TranslatableString(seq ~ rhs.seq.dup);
-        // TODO Add a reserved context so that ordinary strings don't accidentally get translated.
-        else static if (is (RHS == string))
-            return TranslatableString(seq ~ rhs);
-        else static if (is (Unconst!RHS == char))
-            return TranslatableString(seq ~ [rhs].idup);
+        else static if (is (RHS == string) || is (Unconst!RHS == char))
+            return TranslatableString(seq ~ (SOH ~ reserved_context ~ EOT ~ rhs));
+        else static if (is (RHS == char[]))
+            return TranslatableString(seq ~ (SOH ~ reserved_context ~ EOT ~ rhs.idup));
         else
             static assert (false, "Need implementation for " ~ RHS.stringof);
     }
@@ -650,13 +650,10 @@ a separate function for every string. https://forum.dlang.org/post/t8pqvg$20r0$1
             return TranslatableString(lhs.seq ~ seq);
         static if (is (Unconst!LHS == TranslatableString))
             return TranslatableString(lhs.seq.dup ~ seq);
-        // TODO Add a reserved context so that ordinary strings don't accidentally get translated.
-        else static if (is (LHS == string))
-            return TranslatableString([lhs] ~ seq);
+        else static if (is (LHS == string) || is (Unconst!LHS == char))
+            return TranslatableString([SOH ~ reserved_context ~ EOT ~ lhs] ~ seq);
         else static if (is (LHS == char[]))
-            return TranslatableString([lhs.idup] ~ seq);
-        else static if (is (LHS == char))
-            return TranslatableString([[lhs.idup]] ~ seq);
+            return TranslatableString([SOH ~ reserved_context ~ EOT ~ lhs.idup] ~ seq);
         else
             static assert (false, "Need implementation for " ~ LHS.stringof);
     }
